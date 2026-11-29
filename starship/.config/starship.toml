@@ -1,5 +1,6 @@
+
 # Main prompt on the left with Arch logo hardcoded
-format = "󰣇 $username$hostname$directory$git_branch$character"
+format = " $username$hostname$container$directory$git_branch$character"
 
 # Move the time to the right side
 right_format = "$time"
@@ -12,6 +13,12 @@ format = "[$user]($style) "
 [hostname]
 ssh_only = false
 format = "@[$hostname](bold magenta) "
+
+[container]
+format = "[$symbol \\[$name\\]]($style) "
+symbol = "📦"
+style = "bold red"
+disabled = false
 
 [directory]
 style = "bold cyan"
