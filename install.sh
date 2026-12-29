@@ -18,7 +18,7 @@ step_packages() {
         sudo pacman -S --needed --noconfirm base-devel git stow
         if ! sudo pacman -S --needed --noconfirm paru; then
             tmp_paru="$(mktemp -d)"
-            git clone https://archlinux.org "$tmp_paru/paru"
+            git clone https://aur.archlinux.org/paru.git "$tmp_paru/paru"
             (cd "$tmp_paru/paru" && makepkg -si --noconfirm)
             rm -rf "$tmp_paru"
         fi
