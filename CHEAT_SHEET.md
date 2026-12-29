@@ -1,3 +1,23 @@
+## Fresh CachyOS / Arch Recovery
+
+1. Install `git` and clone this repo:
+   ```fish
+   sudo pacman -S --needed git
+   git clone https://github.com/faust6669/dotfiles.git ~/dotfiles
+   ```
+2. Run the full bootstrap (`packages`, `stow`, `shell`, `shortcuts`):
+   ```fish
+   ~/dotfiles/install.sh
+   ```
+3. Reload into Fish:
+   ```fish
+   exec fish
+   ```
+4. Only if pushing edits back to GitHub from this machine:
+   ```fish
+   gh auth login
+   ```
+
 # 🐧 Dave's 2026 CachyOS & i5-12th Gen Master Sheet
 > **Last Synced:** 2026-03-14 02:22
 ## 💻 Hardware & System Core
