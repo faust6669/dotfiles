@@ -83,6 +83,7 @@ step_stow() {
     cd "$DOTFILES_DIR"
     stow --adopt -v -t "$HOME" "${stow_targets[@]}"
     git -C "$DOTFILES_DIR" restore .
+    git -C "$DOTFILES_DIR" config core.hooksPath Scripts/git-hooks
 }
 
 step_shell() {

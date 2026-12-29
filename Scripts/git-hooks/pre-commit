@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+lua_file="wezterm/.config/wezterm/wezterm.lua"
+
+if git diff --cached --name-only | grep -qx "$lua_file"; then
+    if command -v luac &> /dev/null; then
+        tmp="$(mktemp)"
+        trap 'rm -f "$tmp"' EXIT
+        git show ":$lua_file" > "$tmp"
+        if ! luac -p "$tmp"; then
+            echo "Commit blocked: Lua syntax error in staged $lua_file" >&2
+            exit 1
+        fi
+    fi
+fi
