@@ -14,8 +14,14 @@ step_packages() {
     echo -e "${BLUE}Checking package requirements (WSL=${IS_WSL})...${NC}"
 
     if ! command -v paru &> /dev/null && ! command -v yay &> /dev/null; then
-        echo -e "${BLUE}Bootstrapping paru and stow via pacman...${NC}"
-        sudo pacman -S --needed --noconfirm paru stow git
+        echo -e "${BLUE}Bootstrapping paru and stow...${NC}"
+        sudo pacman -S --needed --noconfirm base-devel git stow
+        if ! sudo pacman -S --needed --noconfirm paru; then
+            tmp_paru="$(mktemp -d)"
+            git clone https://archlinux.org "$tmp_paru/paru"
+            (cd "$tmp_paru/paru" && makepkg -si --noconfirm)
+            rm -rf "$tmp_paru"
+        fi
     fi
 
     local aur_helper
