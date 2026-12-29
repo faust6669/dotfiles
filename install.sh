@@ -1,78 +1,98 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-# --- AUTOMATED SETUP SCRIPT ---
-# Tailored for CachyOS / Arch-based environments
-
-# Color codes for clean output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
-NC='\033[0;0m' # No Color
+NC='\033[0;0m'
 
-echo -e "${BLUE}Starting automated workspace deployment...${NC}"
+DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+IS_WSL=0
+grep -qi microsoft /proc/version 2>/dev/null && IS_WSL=1
 
-# --- 1. PACKAGE INSTALLER LOOP ---
-echo -e "${BLUE}Checking package requirements...${NC}"
+step_packages() {
+    echo -e "${BLUE}Checking package requirements...${NC}"
 
-# Detect AUR helper (prefers paru, falls back to yay)
-if command -v paru &> /dev/null; then
-    AUR_HELPER="paru"
-elif command -v yay &> /dev/null; then
-    AUR_HELPER="yay"
-else
-    echo -e "${RED}Error: Neither paru nor yay was found! Please install an AUR helper first.${NC}"
-    exit 1
-fi
+    local aur_helper
+    if command -v paru &> /dev/null; then
+        aur_helper="paru"
+    elif command -v yay &> /dev/null; then
+        aur_helper="yay"
+    else
+        echo -e "${RED}Error: Neither paru nor yay was found! Please install an AUR helper first.${NC}"
+        exit 1
+    fi
 
-echo -e "${GREEN}Using helper: ${AUR_HELPER}${NC}"
+    echo -e "${GREEN}Using helper: ${aur_helper}${NC}"
 
-# Read packages.txt and bulk install cleanly
-PACKAGES_FILE="$HOME/dotfiles/packages.txt"
+    local packages_file="$DOTFILES_DIR/packages.txt"
+    if [ ! -f "$packages_file" ]; then
+        echo -e "${RED}Warning: packages.txt not found at ${packages_file}. Skipping bulk install.${NC}"
+        return
+    fi
 
-if [ -f "$PACKAGES_FILE" ]; then
     echo -e "${BLUE}Reading installation targets from packages.txt...${NC}"
-
-    # Using file descriptor 3 (<&3) protects stdin so AUR helpers can prompt safely if needed
     while read -r package <&3; do
         if ! pacman -Qi "$package" &> /dev/null && ! pacman -Qg "$package" &> /dev/null; then
             echo -e "${BLUE}Installing: ${package}...${NC}"
-            $AUR_HELPER -S --noconfirm "$package"
+            "$aur_helper" -S --noconfirm "$package"
         else
             echo -e "${GREEN}✓ ${package} is already installed.${NC}"
         fi
-    done 3< <(sed -e 's/#.*//' -e '/^$/d' "$PACKAGES_FILE")
-else
-    echo -e "${RED}Warning: packages.txt not found at ${PACKAGES_FILE}. Skipping bulk install.${NC}"
-fi
+    done 3< <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$packages_file")
+}
 
-# --- 2. CONFIGURATION SYMLINKS (STOW / ADOPT WORKFLOW) ---
-echo -e "${BLUE}Linking configuration environments...${NC}"
+step_stow() {
+    echo -e "${BLUE}Linking configuration environments (WSL=${IS_WSL})...${NC}"
 
-# Ensure directories exist before managing links
-mkdir -p "$HOME/.config/fish"
-mkdir -p "$HOME/.config/wezterm"
-mkdir -p "$HOME/.config/yazi"
+    mkdir -p "$HOME/.config/fish" "$HOME/.config/yazi" "$HOME/.config/fastfetch" "$HOME/.config/git"
+    local stow_targets=(fish starship yazi fastfetch git)
 
-# Move to dotfiles directory to execute stow execution safely
-cd "$HOME/dotfiles" || exit
+    if [ "$IS_WSL" -eq 0 ]; then
+        mkdir -p "$HOME/.config/wezterm"
+        stow_targets+=(wezterm kde)
+    fi
 
-# Symlink configurations, adopting any active target files automatically
-stow --adopt -v -t "$HOME" fish wezterm yazi starship
+    cd "$DOTFILES_DIR"
 
-# --- 3. KDE PLASMA KEYBOARD SHORTCUTS ---
-echo -e "${BLUE}Configuring WezTerm Global Shortcut...${NC}"
-SHORTCUT_KEY="Ctrl+Shift+E"
+    # Adopt existing targets to avoid collision errors, then restore tracked repo versions
+    stow --adopt -v -t "$HOME" "${stow_targets[@]}"
+    git -C "$DOTFILES_DIR" restore .
+}
 
-if command -v kwriteconfig6 &> /dev/null; then
-    # Create the native application launch entry for WezTerm in Plasma 6
-    kwriteconfig6 --file kglobalshortcutsrc --group "org.wezfurlong.wezterm.desktop" --key "_launch" "$SHORTCUT_KEY,none,Launch WezTerm"
+step_shortcuts() {
+    if [ "$IS_WSL" -eq 1 ]; then
+        echo -e "${BLUE}Notice: WSL detected. Skipping KDE shortcut setup.${NC}"
+        return
+    fi
 
-    # Fully restart the user shortcut service to guarantee Plasma 6 latches onto the new file state
-    systemctl --user restart plasma-kglobalaccel.service &> /dev/null
+    echo -e "${BLUE}Configuring WezTerm Global Shortcut...${NC}"
+    local shortcut_key="Ctrl+Shift+E"
 
-    echo -e "${GREEN}✅ Shortcut set:${NC} Press $SHORTCUT_KEY to launch WezTerm."
-else
-    echo -e "${RED}Notice: kwriteconfig6 not found. Skipping shortcut automation.${NC}"
-fi
+    if command -v kwriteconfig6 &> /dev/null; then
+        kwriteconfig6 --file kglobalshortcutsrc --group "org.wezfurlong.wezterm.desktop" --key "_launch" "$shortcut_key,none,Launch WezTerm"
+        systemctl --user restart plasma-kglobalaccel.service &> /dev/null || true
+        echo -e "${GREEN}Shortcut set:${NC} Press $shortcut_key to launch WezTerm."
+    else
+        echo -e "${RED}Notice: kwriteconfig6 not found. Skipping shortcut automation.${NC}"
+    fi
+}
 
-echo -e "${GREEN}🎉 Deployment complete! Run 'fresh' to spin up your new terminal environment.${NC}"
+echo -e "${BLUE}Starting automated workspace deployment...${NC}"
+
+case "${1:-all}" in
+    packages)  step_packages ;;
+    stow)      step_stow ;;
+    shortcuts) step_shortcuts ;;
+    all)
+        step_packages
+        step_stow
+        step_shortcuts
+        ;;
+    *)
+        echo "Usage: $0 {packages|stow|shortcuts|all}" >&2
+        exit 1
+        ;;
+esac
+
+echo -e "${GREEN}Deployment complete! Run 'fresh' to spin up your new terminal environment.${NC}"
