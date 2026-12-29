@@ -6,3 +6,6 @@ git clone https://github.com/faust6669/dotfiles.git
 then run the script -
  
 ~/dotfiles/install.sh
+
+
+Only if you plan to push edits back to GitHub from that machine: Run gh auth login once so Git has push credentials.
