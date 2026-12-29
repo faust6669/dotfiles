@@ -7,3 +7,7 @@
 [user]
 	email = davidhesson1006@gmail.com
 	name = faust6669
+[pull]
+	rebase = true
+[rebase]
+	autoStash = true
