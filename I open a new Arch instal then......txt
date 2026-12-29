@@ -1,0 +1,8 @@
+Get git and clone repo-
+
+sudo pacman -S --needed git
+git clone https://github.com/faust6669/dotfiles.git
+
+then run the script -
+ 
+~/dotfiles/install.sh
