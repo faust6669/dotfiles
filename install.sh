@@ -11,16 +11,18 @@ IS_WSL=0
 grep -qi microsoft /proc/version 2>/dev/null && IS_WSL=1
 
 step_packages() {
-    echo -e "${BLUE}Checking package requirements...${NC}"
+    echo -e "${BLUE}Checking package requirements (WSL=${IS_WSL})...${NC}"
+
+    if ! command -v paru &> /dev/null && ! command -v yay &> /dev/null; then
+        echo -e "${BLUE}Bootstrapping paru and stow via pacman...${NC}"
+        sudo pacman -S --needed --noconfirm paru stow git
+    fi
 
     local aur_helper
     if command -v paru &> /dev/null; then
         aur_helper="paru"
-    elif command -v yay &> /dev/null; then
-        aur_helper="yay"
     else
-        echo -e "${RED}Error: Neither paru nor yay was found! Please install an AUR helper first.${NC}"
-        exit 1
+        aur_helper="yay"
     fi
 
     echo -e "${GREEN}Using helper: ${aur_helper}${NC}"
@@ -51,17 +53,39 @@ step_packages() {
 step_stow() {
     echo -e "${BLUE}Linking configuration environments (WSL=${IS_WSL})...${NC}"
 
+    if ! command -v stow &> /dev/null; then
+        sudo pacman -S --needed --noconfirm stow
+    fi
+
     mkdir -p "$HOME/.config/fish" "$HOME/.config/yazi" "$HOME/.config/fastfetch" "$HOME/.config/git"
     local stow_targets=(fish starship yazi fastfetch git)
+
+    if [ -d "$DOTFILES_DIR/nvim/.config" ]; then
+        mkdir -p "$HOME/.config/nvim"
+        stow_targets+=(nvim)
+    fi
 
     if [ "$IS_WSL" -eq 0 ]; then
         mkdir -p "$HOME/.config/wezterm"
         stow_targets+=(wezterm kde)
+        if [ -d "$DOTFILES_DIR/cava/.config" ]; then
+            mkdir -p "$HOME/.config/cava"
+            stow_targets+=(cava)
+        fi
     fi
 
     cd "$DOTFILES_DIR"
     stow --adopt -v -t "$HOME" "${stow_targets[@]}"
     git -C "$DOTFILES_DIR" restore .
+}
+
+step_shell() {
+    local fish_bin
+    fish_bin="$(command -v fish || true)"
+    if [ -n "$fish_bin" ] && [ "${SHELL:-}" != "$fish_bin" ]; then
+        echo -e "${BLUE}Setting default shell to ${fish_bin}...${NC}"
+        chsh -s "$fish_bin" || true
+    fi
 }
 
 step_shortcuts() {
@@ -87,14 +111,16 @@ echo -e "${BLUE}Starting automated workspace deployment...${NC}"
 case "${1:-all}" in
     packages)  step_packages ;;
     stow)      step_stow ;;
+    shell)     step_shell ;;
     shortcuts) step_shortcuts ;;
     all)
         step_packages
         step_stow
+        step_shell
         step_shortcuts
         ;;
     *)
-        echo "Usage: $0 {packages|stow|shortcuts|all}" >&2
+        echo "Usage: $0 {packages|stow|shell|shortcuts|all}" >&2
         exit 1
         ;;
 esac
