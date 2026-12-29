@@ -1,0 +1,14 @@
+# --- Bare-Metal Desktop, Audio & Hardware Tools ---
+ttf-firacode-nerd
+cava
+easyeffects
+android-tools
+handlr
+gimp
+libreoffice-still
+qbittorrent
+qpwgraph
+reaper
+yabridge-bin
+bambustudio-bin
+pulseview

@@ -25,21 +25,27 @@ step_packages() {
 
     echo -e "${GREEN}Using helper: ${aur_helper}${NC}"
 
-    local packages_file="$DOTFILES_DIR/packages.txt"
-    if [ ! -f "$packages_file" ]; then
-        echo -e "${RED}Warning: packages.txt not found at ${packages_file}. Skipping bulk install.${NC}"
-        return
+    local package_files=("$DOTFILES_DIR/packages.txt")
+    if [ "$IS_WSL" -eq 0 ]; then
+        package_files+=("$DOTFILES_DIR/packages-desktop.txt")
     fi
 
-    echo -e "${BLUE}Reading installation targets from packages.txt...${NC}"
-    while read -r package <&3; do
-        if ! pacman -Qi "$package" &> /dev/null && ! pacman -Qg "$package" &> /dev/null; then
-            echo -e "${BLUE}Installing: ${package}...${NC}"
-            "$aur_helper" -S --noconfirm "$package"
-        else
-            echo -e "${GREEN}✓ ${package} is already installed.${NC}"
+    for packages_file in "${package_files[@]}"; do
+        if [ ! -f "$packages_file" ]; then
+            echo -e "${RED}Warning: ${packages_file} not found. Skipping.${NC}"
+            continue
         fi
-    done 3< <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$packages_file")
+
+        echo -e "${BLUE}Reading installation targets from $(basename "$packages_file")...${NC}"
+        while read -r package <&3; do
+            if ! pacman -Qi "$package" &> /dev/null && ! pacman -Qg "$package" &> /dev/null; then
+                echo -e "${BLUE}Installing: ${package}...${NC}"
+                "$aur_helper" -S --noconfirm "$package"
+            else
+                echo -e "${GREEN}✓ ${package} is already installed.${NC}"
+            fi
+        done 3< <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$packages_file")
+    done
 }
 
 step_stow() {
@@ -54,8 +60,6 @@ step_stow() {
     fi
 
     cd "$DOTFILES_DIR"
-
-    # Adopt existing targets to avoid collision errors, then restore tracked repo versions
     stow --adopt -v -t "$HOME" "${stow_targets[@]}"
     git -C "$DOTFILES_DIR" restore .
 }
@@ -95,4 +99,4 @@ case "${1:-all}" in
         ;;
 esac
 
-echo -e "${GREEN}Deployment complete! Run 'fresh' to spin up your new terminal environment.${NC}"
+echo -e "${GREEN}Deployment complete! Run 'exec fish' to reload your shell.${NC}"

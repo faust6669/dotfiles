@@ -1,8 +1,6 @@
-# --- System & Core Terminal Utilities ---
-ttf-firacode-nerd
+# --- Shared Terminal & Dev Utilities (WSL + Bare Metal) ---
 fastfetch
 yazi
-cava
 stow
 git
 github-cli
@@ -10,22 +8,8 @@ openbsd-netcat
 grep
 fd
 fzf
-easyeffects
-android-tools
-handlr
-gimp
-libreoffice-still
-qbittorrent
-qpwgraph
 starship
-# --- Development & Audio Lab Tools ---
 neovim
 python
 python-pip
-reaper
-yabridge-bin
-
-# --- Hardware, Engineering & 3D Printing ---
-bambustudio-bin
 sigrok-cli
-pulseview
