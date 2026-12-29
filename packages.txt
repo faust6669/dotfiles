@@ -13,3 +13,4 @@ neovim
 python
 python-pip
 sigrok-cli
+lua
